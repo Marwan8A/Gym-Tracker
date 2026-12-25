@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { syncHistory, WorkoutSyncConflict } from '../historySync.ts';
 import { createWorkoutStore, parseCardioInput, parseSetInput } from '../workouts.ts';
 
 test('reopens a workout, edits its saved set, and keeps the finished session', () => {
@@ -68,6 +69,53 @@ test('reopens a workout, edits its saved set, and keeps the finished session', (
   assert.equal(afterDeletion.active, null);
   assert.equal(afterDeletion.last.id, workout.id);
   assert.deepEqual(afterDeletion.completed.map(item => item.id), [workout.id]);
+});
+
+test('sync queues edits made during upload and preserves both copies on conflict', async () => {
+  const key = 'history';
+  const initial = { nextId: 1, workouts: [] };
+  const firstEdit = { nextId: 2, workouts: [{ id: 1 }] };
+  const secondEdit = { nextId: 3, workouts: [{ id: 1 }, { id: 2 }] };
+  const remoteEdit = { nextId: 4, workouts: [{ id: 1 }, { id: 3 }] };
+  const values = new Map([
+    [key, JSON.stringify(firstEdit)],
+    [`${key}:synced`, JSON.stringify(initial)],
+  ]);
+  const storage = {
+    getItem: name => values.get(name) ?? null,
+    setItem: (name, value) => values.set(name, value),
+    removeItem: name => values.delete(name),
+  };
+  let remote = initial;
+  const cloud = {
+    read: async () => remote,
+    write: async (history, expected) => {
+      if (JSON.stringify(remote) !== expected) return undefined;
+      remote = history;
+      storage.setItem(key, JSON.stringify(secondEdit));
+      return remote;
+    },
+  };
+  assert.equal(await syncHistory(storage, key, cloud), true);
+  assert.deepEqual(remote, firstEdit);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), secondEdit);
+  assert.deepEqual(JSON.parse(storage.getItem(`${key}:synced`)), firstEdit);
+
+  remote = remoteEdit;
+  await assert.rejects(syncHistory(storage, key, cloud), WorkoutSyncConflict);
+  assert.deepEqual(remote, remoteEdit);
+  assert.deepEqual(JSON.parse(storage.getItem(key)), secondEdit);
+
+  storage.setItem(key, JSON.stringify(firstEdit));
+  assert.equal(await syncHistory(storage, key, {
+    ...cloud,
+    read: async () => {
+      storage.setItem(key, JSON.stringify(secondEdit));
+      return remote;
+    },
+  }), true);
+  assert.deepEqual(JSON.parse(storage.getItem(`${key}:synced`)), firstEdit);
+  await assert.rejects(syncHistory(storage, key, cloud), WorkoutSyncConflict);
 });
 
 test('saves a cardio-only workout with optional distance and supports corrections', () => {

@@ -5,7 +5,7 @@ import type { Language } from './preferences';
 import { createWorkoutStore, parseCardioInput, parseSetInput } from './workouts';
 import type { CardioInput, CompletedWorkout, DistanceUnit, EntryWithSets, LoggedSet, Unit } from './workouts';
 
-import { accountKey, supabase, syncWorkouts, useWorkoutSession } from './workoutSync';
+import { accountKey, supabase, useAutomaticWorkoutSync, useWorkoutSession } from './workoutSync';
 import type { Session } from '@supabase/supabase-js';
 
 type Snapshot = ReturnType<ReturnType<typeof createWorkoutStore>['load']>;
@@ -14,13 +14,6 @@ type Page = typeof pages[number];
 type Confirmation = { action: string; message: string; onConfirm: () => void };
 type MessageKey = Parameters<typeof translate>[1];
 const LanguageContext = createContext<Language>('en');
-
-function syncErrorMessage(error: unknown): MessageKey {
-  switch (error instanceof Error ? error.message : '') {
-    case 'Cloud history changed. This browser kept its edits.': return 'syncConflict';
-    default: return 'syncFailed';
-  }
-}
 
 function copyFor(language: Language) {
   return {
@@ -55,23 +48,6 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
   const canUseTracker = Boolean(userId) || (!supabase && import.meta.env.DEV);
   const [syncStatus, setSyncStatus] = useState<MessageKey>();
   const [busy, setBusy] = useState(false);
-  const syncing = useRef(false);
-
-  async function sync() {
-    if (!userId || syncing.current) return;
-    syncing.current = true;
-    setBusy(true);
-    try {
-      await syncWorkouts(userId);
-      run(store => store.load());
-      setSyncStatus('workoutsSynced');
-    } catch (error) {
-      setSyncStatus(syncErrorMessage(error));
-    } finally {
-      syncing.current = false;
-      setBusy(false);
-    }
-  }
 
   async function signInWithGoogle() {
     if (!supabase || busy) return;
@@ -90,9 +66,6 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
     setBusy(false);
   }
 
-  useEffect(() => {
-    if (userId) void sync();
-  }, [userId]);
   const [hash, setHash] = useState(() => window.location.hash);
   const page = currentPage(hash);
   const editMatch = /^#workout\/(\d+)$/.exec(hash);
@@ -116,11 +89,15 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
     document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#F4F5EF' : '#0A0A0A');
   }, [locale, theme]);
 
-  function run(action: (store: ReturnType<typeof createWorkoutStore>) => Snapshot) {
+  const { status: workoutSyncStatus, queueSync, syncNow } =
+    useAutomaticWorkoutSync(userId, () => run(store => store.load(), false));
+
+  function run(action: (store: ReturnType<typeof createWorkoutStore>) => Snapshot, shouldSync = true) {
     if (!canUseTracker) return false;
     try {
       setWorkouts(action(createWorkoutStore(window.localStorage, userId ? accountKey(userId) : undefined, completedWorkoutId)));
       setError('');
+      if (userId && shouldSync) queueSync();
       return true;
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not access saved workouts.');
@@ -130,7 +107,7 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
 
   useEffect(() => {
     if (!canUseTracker) return;
-    const refresh = () => run(store => store.load());
+    const refresh = () => run(store => store.load(), false);
     refresh();
     window.addEventListener('storage', refresh);
     return () => window.removeEventListener('storage', refresh);
@@ -200,8 +177,10 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
         {supabase && authReady && <details className="card auth-panel" open>
           <summary>{t(session ? 'workoutSync' : 'signInToSync')}</summary>
           {session ? <div className="auth-options">
-            <button type="button" disabled={busy} onClick={() => void sync()}>{t('syncWorkouts')}</button>
-            <button type="button" disabled={busy} onClick={async () => {
+            <p className="muted" role="status">{t(workoutSyncStatus)}</p>
+            <button type="button" className="secondary" disabled={workoutSyncStatus === 'syncingWorkouts'}
+              onClick={syncNow}>{t('syncWorkouts')}</button>
+            <button type="button" className="secondary" disabled={busy} onClick={async () => {
               try {
                 const result = await supabase?.auth.signOut({ scope: 'local' });
                 if (result?.error) setSyncStatus('signOutFailed');
@@ -221,7 +200,7 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
         </details>}
         {error && <p className="error" role="alert">{translateError(language, error)}</p>}
         {!canUseTracker ? null : !workouts ? (
-          error && <button onClick={() => run(store => store.load())}>{t('retry')}</button>
+          error && <button onClick={() => run(store => store.load(), false)}>{t('retry')}</button>
         ) : page === 'calendar' ? (
           <WorkoutCalendar workouts={workouts.completed} onDelete={deleteCompletedWorkout} />
         ) : page === 'home' ? (

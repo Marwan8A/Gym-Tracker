@@ -4,7 +4,7 @@ A mobile-friendly workout log for strength and cardio. [Open Gym Tracker](https:
 
 - **Sign in with Google.** Find completed workouts on Home and Calendar, and edit them after finishing.
 - **Log strength and cardio.** Save sets in lb or kg, or record cardio duration and optional distance in km or mi.
-- **Sync across devices.** Select **Sync workouts** after logging or editing, then sync on your other device using the same account.
+- **Sync across devices.** Workouts sync automatically while you’re signed in. When you’re offline, changes stay on your device and sync when you reconnect.
 - Use the header controls to switch between **English and French** and **light and dark mode**.
 
 <img src="docs/gym-tracker-home.png" alt="Gym Tracker home screen showing a sample completed workout" width="380">
