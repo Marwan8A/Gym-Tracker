@@ -88,6 +88,28 @@ test('monthly report groups only local workout days in chronological order', () 
   assert.equal(workoutsByDay([first], new Date(2027, 0, 1)).size, 0);
 });
 
+test('a workout entered later stays on the selected date in history', () => {
+  const values = new Map();
+  const storage = {
+    getItem: key => values.get(key) ?? null,
+    setItem: (key, value) => values.set(key, value),
+  };
+  const store = createWorkoutStore(storage);
+  assert.throws(() => store.startWorkout('2026-02-30'), /valid workout date/);
+  const { active } = store.startWorkout('2000-02-29');
+  assert.equal(store.startWorkout('2000-03-01').active.workoutDate, '2000-02-29');
+  const reopened = createWorkoutStore(storage);
+  assert.equal(reopened.load().active.workoutDate, '2000-02-29');
+  const [entry] = reopened.addExercise(active.id, 'Treadmill', 'cardio').active.entries;
+  reopened.saveCardio(entry.id, { minutes: 25 });
+  const { completed } = reopened.finishWorkout(active.id);
+  assert.equal(completed[0].workoutDate, '2000-02-29');
+  assert.notEqual(completed[0].finishedAt.slice(0, 10), '2000-02-29');
+  const report = workoutsByDay(completed, new Date(2000, 1, 1));
+  assert.deepEqual(report.get(new Date(2000, 1, 29).toDateString()), completed);
+  assert.equal(workoutsByDay(completed, new Date(2000, 2, 1)).size, 0);
+});
+
 test('sync queues edits made during upload and preserves both copies on conflict', async () => {
   const key = 'history';
   const initial = { nextId: 1, workouts: [] };

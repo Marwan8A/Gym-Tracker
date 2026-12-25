@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import type { FormEvent } from 'react';
 import { locales, savedPreferences, savePreference, translate, translateError } from './preferences';
 import type { Language } from './preferences';
-import { createWorkoutStore, parseCardioInput, parseSetInput, workoutsByDay } from './workouts';
+import { createWorkoutStore, localDateKey, parseCardioInput, parseSetInput, workoutDisplayDate, workoutsByDay } from './workouts';
 import type { CardioInput, CompletedWorkout, DistanceUnit, EntryWithSets, LoggedSet, Unit } from './workouts';
 
 import { accountKey, supabase, useAutomaticWorkoutSync, useWorkoutSession } from './workoutSync';
@@ -124,12 +124,12 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
     return () => window.removeEventListener('hashchange', navigate);
   }, []);
 
-  function start() {
-    if (run(store => store.startWorkout())) window.location.hash = 'workout';
+  function start(date?: Date) {
+    if (run(store => store.startWorkout(date && localDateKey(date)))) window.location.hash = 'workout';
   }
 
   function deleteCompletedWorkout(workout: CompletedWorkout) {
-    const date = new Date(workout.finishedAt).toLocaleString(locale);
+    const date = workoutDisplayDate(workout).toLocaleDateString(locale);
     setConfirmation({
       action: t('deleteWorkout'),
       message: language === 'fr'
@@ -203,12 +203,13 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
         {!canUseTracker ? null : !workouts ? (
           error && <button onClick={() => run(store => store.load(), false)}>{t('retry')}</button>
         ) : page === 'calendar' ? (
-          <WorkoutCalendar workouts={workouts.completed} onDelete={deleteCompletedWorkout} />
+          <WorkoutCalendar workouts={workouts.completed} hasActiveWorkout={Boolean(active)}
+            onStart={start} onDelete={deleteCompletedWorkout} />
         ) : page === 'home' ? (
           <>
             {active
               ? <a className="action-link" href="#workout">{t('resume')}</a>
-              : <button onClick={start}>{t('start')}</button>}
+              : <button onClick={() => start()}>{t('start')}</button>}
             {last && (
               <section className="last-workout" aria-labelledby="last-workout-title">
                 <h2 id="last-workout-title">{t('last')}</h2>
@@ -218,9 +219,9 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
           </>
         ) : workout ? (
           <>
-            {workout.finishedAt && (
-              <time className="muted" dateTime={workout.finishedAt}>
-                {new Date(workout.finishedAt).toLocaleDateString(locale)}
+            {(workout.workoutDate || workout.finishedAt) && (
+              <time className="muted" dateTime={workout.workoutDate ?? workout.finishedAt ?? undefined}>
+                {workoutDisplayDate(workout).toLocaleDateString(locale)}
               </time>
             )}
             <p className="muted">{language === 'fr'
@@ -289,7 +290,7 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
         ) : editingCompleted ? (
           <p className="muted">{t('workoutMissing')}</p>
         ) : (
-          <button onClick={start}>{t('start')}</button>
+          <button onClick={() => start()}>{t('start')}</button>
         )}
         {confirmation && (
           <ConfirmationDialog confirmation={confirmation} onDismiss={() => setConfirmation(null)} />
@@ -339,8 +340,10 @@ function ConfirmationDialog({ confirmation, onDismiss }: {
   );
 }
 
-function WorkoutCalendar({ workouts, onDelete }: {
+function WorkoutCalendar({ workouts, hasActiveWorkout, onStart, onDelete }: {
   workouts: CompletedWorkout[];
+  hasActiveWorkout: boolean;
+  onStart: (date: Date) => void;
   onDelete: (workout: CompletedWorkout) => void;
 }) {
   const { language, locale, t } = useCopy();
@@ -411,7 +414,7 @@ function WorkoutCalendar({ workouts, onDelete }: {
           <p className="report-month">{monthName.format(month)}</p>
           {[...byDay].map(([day, sessions]) => (
             <section className="report-day" key={day}>
-              <h2>{fullDate.format(new Date(sessions[0].finishedAt))}</h2>
+              <h2>{fullDate.format(workoutDisplayDate(sessions[0]))}</h2>
               {sessions.map(workout => <WorkoutSummary key={workout.id} workout={workout} showTime />)}
             </section>
           ))}
@@ -419,6 +422,9 @@ function WorkoutCalendar({ workouts, onDelete }: {
       )}
       <section className="last-workout" aria-labelledby="selected-date">
         <h2 id="selected-date" aria-live="polite">{fullDate.format(selected)}</h2>
+        {hasActiveWorkout
+          ? <a className="action-link" href="#workout">{t('resume')}</a>
+          : <button type="button" onClick={() => onStart(selected)}>{t('startOnSelectedDay')}</button>}
         {selectedWorkouts.length === 0
           ? <p className="muted">{t('emptyDay')}</p>
           : selectedWorkouts.map(workout => (
@@ -435,13 +441,15 @@ function WorkoutSummary({ workout, showTime, onDelete }: {
   onDelete?: (workout: CompletedWorkout) => void;
 }) {
   const { locale, t } = useCopy();
-  const date = new Date(workout.finishedAt);
+  const date = workoutDisplayDate(workout);
   return (
     <div className="card">
-      <time className="muted" dateTime={workout.finishedAt}>
-        {showTime ? date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
-          : date.toLocaleDateString(locale)}
-      </time>
+      {(!showTime || !workout.workoutDate) && (
+        <time className="muted" dateTime={workout.workoutDate ?? workout.finishedAt}>
+          {showTime ? date.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' })
+            : date.toLocaleDateString(locale)}
+        </time>
+      )}
       {workout.entries.filter(entry => entry.sets.length > 0 || entry.cardio).map(entry => (
         <section key={entry.id}>
           <h3>{entry.name}</h3>

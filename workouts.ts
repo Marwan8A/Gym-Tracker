@@ -4,24 +4,36 @@ export type CardioInput = { minutes: number; distance?: { value: number; unit: D
 export type SetInput = { weight: number; reps: number; unit: Unit };
 export type LoggedSet = SetInput & { id: number; entryId: number };
 export type ExerciseEntry = { id: number; name: string };
-export type Workout = { id: number; startedAt: string; finishedAt: string | null };
+export type Workout = { id: number; startedAt: string; finishedAt: string | null; workoutDate?: string };
 
 export type EntryWithSets = ExerciseEntry & { sets: LoggedSet[]; kind?: 'cardio'; cardio?: CardioInput };
 type SavedWorkout = Workout & { entries: EntryWithSets[] };
 export type CompletedWorkout = SavedWorkout & { finishedAt: string };
+
+export function localDateKey(date: Date) {
+  return [
+    String(date.getFullYear()).padStart(4, '0'),
+    String(date.getMonth() + 1).padStart(2, '0'),
+    String(date.getDate()).padStart(2, '0'),
+  ].join('-');
+}
+
+export function workoutDisplayDate(workout: Workout) {
+  return workout.workoutDate ? new Date(`${workout.workoutDate}T12:00:00`)
+    : new Date(workout.finishedAt ?? workout.startedAt);
+}
 
 export function workoutsByDay(workouts: CompletedWorkout[], month: Date) {
   const days = new Map<string, CompletedWorkout[]>();
   const start = new Date(month.getFullYear(), month.getMonth(), 1).getTime();
   const end = new Date(month.getFullYear(), month.getMonth() + 1, 1).getTime();
   const sessions = workouts
-    .filter(workout => {
-      const date = Date.parse(workout.finishedAt);
-      return date >= start && date < end;
-    })
-    .sort((a, b) => Date.parse(a.finishedAt) - Date.parse(b.finishedAt));
-  for (const workout of sessions) {
-    const day = new Date(workout.finishedAt).toDateString();
+    .map(workout => ({ workout, date: workoutDisplayDate(workout) }))
+    .filter(({ date }) => date.getTime() >= start && date.getTime() < end)
+    .sort((a, b) => localDateKey(a.date).localeCompare(localDateKey(b.date)) ||
+      Date.parse(a.workout.finishedAt) - Date.parse(b.workout.finishedAt));
+  for (const { workout, date } of sessions) {
+    const day = date.toDateString();
     const entries = days.get(day) ?? [];
     entries.push(workout);
     days.set(day, entries);
@@ -78,13 +90,18 @@ export function createWorkoutStore(storage: WorkoutStorage, key = storageKey, co
 
   return {
     load: () => snapshot(read()),
-    startWorkout: () => change(data => {
+    startWorkout: (workoutDate?: string) => change(data => {
       if (data.workouts.some(workout => workout.finishedAt === null)) return;
+      if (workoutDate !== undefined && (!/^\d{4}-\d{2}-\d{2}$/.test(workoutDate) ||
+          localDateKey(new Date(`${workoutDate}T12:00:00`)) !== workoutDate)) {
+        throw new Error('Choose a valid workout date.');
+      }
       data.workouts.push({
         id: data.nextId++,
         startedAt: new Date().toISOString(),
         finishedAt: null,
         entries: [],
+        ...(workoutDate === undefined ? {} : { workoutDate }),
       });
     }),
     addExercise: (workoutId: number, input: string, kind: 'strength' | 'cardio' = 'strength') => change(data => {

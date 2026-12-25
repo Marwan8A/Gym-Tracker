@@ -31,6 +31,7 @@ const messages = {
   retry: ["Retry","Réessayer"],
   resume: ["Resume workout","Reprendre la séance"],
   start: ["Start workout","Démarrer une séance"],
+  startOnSelectedDay: ["Add workout for this day","Ajouter une séance pour ce jour"],
   last: ["Last workout","Dernière séance"],
   removeExercise: ["Remove exercise","Retirer l’exercice"],
   exerciseName: ["Exercise name","Nom de l’exercice"],
@@ -72,6 +73,7 @@ const messages = {
 const frenchErrors: Partial<Record<string, string>> = {
   "Saved workouts could not be read.": "Impossible de lire les séances enregistrées.",
   "Enter an exercise name.": "Saisissez un nom d’exercice.",
+  "Choose a valid workout date.": "Choisissez une date de séance valide.",
   "Enter a weight of zero or more and a whole number of reps above zero.": "Saisissez un poids de zéro ou plus et un nombre entier positif de répétitions.",
   "Choose lb or kg.": "Choisissez lb ou kg.",
   "This set could not be saved.": "Impossible d’enregistrer cette série.",
