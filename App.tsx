@@ -15,16 +15,6 @@ type Confirmation = { action: string; message: string; onConfirm: () => void };
 type MessageKey = Parameters<typeof translate>[1];
 const LanguageContext = createContext<Language>('en');
 
-function authErrorMessage(code?: string): MessageKey {
-  switch (code) {
-    case 'email_not_confirmed': return 'emailNotConfirmed';
-    case 'invalid_credentials': return 'invalidCredentials';
-    case 'over_email_send_rate_limit': return 'emailRateLimit';
-    case 'weak_password': return 'weakPassword';
-    default: return 'authFailed';
-  }
-}
-
 function syncErrorMessage(error: unknown): MessageKey {
   switch (error instanceof Error ? error.message : '') {
     case 'Cloud history changed. This browser kept its edits.': return 'syncConflict';
@@ -51,15 +41,15 @@ function currentPage(hash: string): Page {
 }
 
 export default function App() {
-  const { session, authReady, confirmation } = useWorkoutSession();
+  const { session, authReady, signInRedirectFailed } = useWorkoutSession();
   return <Tracker key={session?.user.id ?? 'signed-out'} session={session}
-    authReady={authReady} authConfirmation={confirmation} />;
+    authReady={authReady} signInRedirectFailed={signInRedirectFailed} />;
 }
 
-function Tracker({ session, authReady, authConfirmation }: {
+function Tracker({ session, authReady, signInRedirectFailed }: {
   session: Session | null;
   authReady: boolean;
-  authConfirmation: ReturnType<typeof useWorkoutSession>['confirmation'];
+  signInRedirectFailed: boolean;
 }) {
   const userId = session?.user.id;
   const canUseTracker = Boolean(userId) || (!supabase && import.meta.env.DEV);
@@ -79,26 +69,6 @@ function Tracker({ session, authReady, authConfirmation }: {
       setSyncStatus(syncErrorMessage(error));
     } finally {
       syncing.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function authenticate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!supabase) return;
-    const form = new FormData(event.currentTarget);
-    const credentials = { email: String(form.get('email')), password: String(form.get('password')) };
-    const submitter = (event.nativeEvent as SubmitEvent).submitter;
-    setBusy(true);
-    try {
-      const result = submitter?.getAttribute('value') === 'signup'
-        ? await supabase.auth.signUp(credentials)
-        : await supabase.auth.signInWithPassword(credentials);
-      setSyncStatus(result.error ? authErrorMessage(result.error.code)
-        : result.data.session ? undefined : 'checkConfirmationEmail');
-    } catch {
-      setSyncStatus('authFailed');
-    } finally {
       setBusy(false);
     }
   }
@@ -225,10 +195,7 @@ function Tracker({ session, authReady, authConfirmation }: {
           ))}
         </nav>}
         <h1>{!canUseTracker || page === 'home' ? 'Gym Tracker' : t(editingCompleted ? 'editWorkout' : page)}</h1>
-        {authConfirmation && (
-          <p className="card" role="status">{t(authConfirmation)}</p>
-        )}
-        {!authReady && !authConfirmation && <p role="status">{t('checkingSignIn')}</p>}
+        {!authReady && <p role="status">{t('checkingSignIn')}</p>}
         {!supabase && !canUseTracker && <p role="alert">{t('signInUnavailable')}</p>}
         {supabase && authReady && <details className="card auth-panel" open>
           <summary>{t(session ? 'workoutSync' : 'signInToSync')}</summary>
@@ -248,14 +215,9 @@ function Tracker({ session, authReady, authConfirmation }: {
                 alt="" width="20" height="20" referrerPolicy="no-referrer" />
               {t('continueWithGoogle')}
             </button>
-            <form className="auth-options" onSubmit={authenticate}>
-              <label>{t('email')} <input name="email" type="email" autoComplete="email" required /></label>
-              <label>{t('password')} <input name="password" type="password" autoComplete="current-password" required /></label>
-              <button className="secondary" disabled={busy}>{t('signIn')}</button>
-              <button className="secondary" disabled={busy} value="signup">{t('createAccount')}</button>
-            </form>
           </div>}
-          {syncStatus && <p role="status">{t(syncStatus)}</p>}
+          {syncStatus ? <p role="status">{t(syncStatus)}</p>
+            : signInRedirectFailed && !session && !busy && <p role="status">{t('confirmationFailed')}</p>}
         </details>}
         {error && <p className="error" role="alert">{translateError(language, error)}</p>}
         {!canUseTracker ? null : !workouts ? (

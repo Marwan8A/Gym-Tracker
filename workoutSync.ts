@@ -6,10 +6,8 @@ const { VITE_SUPABASE_URL: url, VITE_SUPABASE_PUBLISHABLE_KEY: key } = import.me
 // Capture the callback before Supabase processes and clears the URL fragment.
 const authQuery = new URLSearchParams(window.location.search);
 const authFragment = new URLSearchParams(window.location.hash.slice(1));
-const authError = authFragment.get('error_code') ?? authQuery.get('error_code');
-const hasAuthError = Boolean(authError || authFragment.has('error_description') || authQuery.has('error_description'));
-const confirmationRedirect = authFragment.get('type') === 'signup' ||
-  authQuery.get('type') === 'signup' || hasAuthError;
+const hasAuthError = [authQuery, authFragment].some(params =>
+  params.has('error') || params.has('error_code') || params.has('error_description'));
 
 export const supabase = url && key ? createClient(url, key) : null;
 const localKey = 'gym-tracker:workouts:v1';
@@ -17,26 +15,15 @@ export const accountKey = (id: string) => `${localKey}:${id}`;
 
 export function useWorkoutSession() {
   const [session, setSession] = useState<Session | null>(null);
-  const [initialSession, setInitialSession] = useState<Session | null>();
+  const [authReady, setAuthReady] = useState(!supabase);
   useEffect(() => {
     const listener = supabase?.auth.onAuthStateChange((event, next) => {
       setSession(next);
-      if (event === 'INITIAL_SESSION') setInitialSession(next);
+      if (event === 'INITIAL_SESSION') setAuthReady(true);
     });
     return () => listener?.data.subscription.unsubscribe();
   }, []);
-  return { session, authReady: !supabase || initialSession !== undefined, confirmation: confirmationMessage(initialSession, session) };
-}
-
-function confirmationMessage(initialSession: Session | null | undefined, session: Session | null):
-  'confirmationWaiting' | 'confirmationSuccess' | 'confirmationExpired' | 'confirmationFailed' | null {
-  if (!supabase || !confirmationRedirect) return null;
-  if (authError === 'otp_expired') return 'confirmationExpired';
-  if (hasAuthError) return 'confirmationFailed';
-  if (initialSession === undefined) return 'confirmationWaiting';
-  return initialSession?.user.email_confirmed_at && session
-    ? 'confirmationSuccess'
-    : 'confirmationFailed';
+  return { session, authReady, signInRedirectFailed: hasAuthError };
 }
 
 export async function syncWorkouts(userId: string) {
