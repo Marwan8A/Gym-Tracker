@@ -307,3 +307,50 @@ button:not(:disabled):hover, .action-link:hover { background: var(--accent-hover
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; }
 }
+
+.monthly-report { display: none; }
+
+@media print {
+  @page { margin: 16mm; }
+
+  main:has(.monthly-report) {
+    display: block;
+    width: auto;
+    padding: 0;
+  }
+
+  main:has(.monthly-report) > :not(.monthly-report) { display: none; }
+
+  .monthly-report {
+    display: block;
+    color-scheme: light;
+    --text: #171717;
+    --muted: #454545;
+    color: var(--text);
+    background: #fff;
+    font-size: 11pt;
+    overflow-wrap: anywhere;
+  }
+
+  :root:has(.monthly-report) { background: #fff; }
+  .monthly-report h1 { font-size: 24pt; margin: 0; }
+  .report-month { color: var(--muted); margin-top: var(--space); }
+  .report-day { margin-top: calc(var(--space) * 3); }
+  .report-day h2 {
+    border-bottom: 1px solid #aaa;
+    font-size: 14pt;
+    padding-bottom: var(--space);
+  }
+  .report-day .card {
+    display: block;
+    background: transparent;
+    border: 0;
+    padding: var(--space) 0 0;
+    margin-bottom: var(--space);
+  }
+  .report-day .card section { margin-top: var(--space); }
+  .report-day h3 { font-size: 11pt; }
+  .report-day h2, .report-day h3, .report-day time { break-after: avoid; }
+  .report-day time { display: block; font-size: 10pt; }
+  .report-day li { break-inside: avoid; }
+}

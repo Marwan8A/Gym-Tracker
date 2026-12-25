@@ -9,6 +9,25 @@ export type Workout = { id: number; startedAt: string; finishedAt: string | null
 export type EntryWithSets = ExerciseEntry & { sets: LoggedSet[]; kind?: 'cardio'; cardio?: CardioInput };
 type SavedWorkout = Workout & { entries: EntryWithSets[] };
 export type CompletedWorkout = SavedWorkout & { finishedAt: string };
+
+export function workoutsByDay(workouts: CompletedWorkout[], month: Date) {
+  const days = new Map<string, CompletedWorkout[]>();
+  const start = new Date(month.getFullYear(), month.getMonth(), 1).getTime();
+  const end = new Date(month.getFullYear(), month.getMonth() + 1, 1).getTime();
+  const sessions = workouts
+    .filter(workout => {
+      const date = Date.parse(workout.finishedAt);
+      return date >= start && date < end;
+    })
+    .sort((a, b) => Date.parse(a.finishedAt) - Date.parse(b.finishedAt));
+  for (const workout of sessions) {
+    const day = new Date(workout.finishedAt).toDateString();
+    const entries = days.get(day) ?? [];
+    entries.push(workout);
+    days.set(day, entries);
+  }
+  return days;
+}
 type WorkoutData = { nextId: number; workouts: SavedWorkout[] };
 type WorkoutStorage = Pick<Storage, 'getItem' | 'setItem'>;
 

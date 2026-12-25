@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import type { FormEvent } from 'react';
 import { locales, savedPreferences, savePreference, translate, translateError } from './preferences';
 import type { Language } from './preferences';
-import { createWorkoutStore, parseCardioInput, parseSetInput } from './workouts';
+import { createWorkoutStore, parseCardioInput, parseSetInput, workoutsByDay } from './workouts';
 import type { CardioInput, CompletedWorkout, DistanceUnit, EntryWithSets, LoggedSet, Unit } from './workouts';
 
 import { accountKey, supabase, useAutomaticWorkoutSync, useWorkoutSession } from './workoutSync';
@@ -354,13 +354,10 @@ function WorkoutCalendar({ workouts, onDelete }: {
   const year = month.getFullYear();
   const monthIndex = month.getMonth();
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-  const byDay = new Map<string, CompletedWorkout[]>();
-  for (const workout of workouts) {
-    const day = new Date(workout.finishedAt).toDateString();
-    const sessions = byDay.get(day) ?? [];
-    sessions.push(workout);
-    byDay.set(day, sessions);
-  }
+  const byDay = workoutsByDay(workouts, month);
+  const currentMonth = new Date();
+  const monthlyReport = year === currentMonth.getFullYear() && monthIndex === currentMonth.getMonth()
+    ? byDay : workoutsByDay(workouts, currentMonth);
   const selectedWorkouts = byDay.get(selected.toDateString()) ?? [];
 
   function moveMonth(offset: number) {
@@ -406,6 +403,23 @@ function WorkoutCalendar({ workouts, onDelete }: {
           })}
         </div>
       </section>
+      <button type="button" className="secondary" disabled={monthlyReport.size === 0}
+        onClick={() => window.print()}>
+        {t('exportMonthPdf')}
+      </button>
+      {monthlyReport.size === 0 && <p className="muted">{t('emptyMonthReport')}</p>}
+      {monthlyReport.size > 0 && (
+        <section className="monthly-report">
+          <h1>{t('monthlyWorkoutReport')}</h1>
+          <p className="report-month">{monthName.format(currentMonth)}</p>
+          {[...monthlyReport].map(([day, sessions]) => (
+            <section className="report-day" key={day}>
+              <h2>{fullDate.format(new Date(sessions[0].finishedAt))}</h2>
+              {sessions.map(workout => <WorkoutSummary key={workout.id} workout={workout} showTime />)}
+            </section>
+          ))}
+        </section>
+      )}
       <section className="last-workout" aria-labelledby="selected-date">
         <h2 id="selected-date" aria-live="polite">{fullDate.format(selected)}</h2>
         {selectedWorkouts.length === 0
@@ -421,7 +435,7 @@ function WorkoutCalendar({ workouts, onDelete }: {
 function WorkoutSummary({ workout, showTime, onDelete }: {
   workout: CompletedWorkout;
   showTime?: boolean;
-  onDelete: (workout: CompletedWorkout) => void;
+  onDelete?: (workout: CompletedWorkout) => void;
 }) {
   const { locale, t } = useCopy();
   const date = new Date(workout.finishedAt);
@@ -441,8 +455,10 @@ function WorkoutSummary({ workout, showTime, onDelete }: {
           )}
         </section>
       ))}
-      <a className="action-link" href={`#workout/${workout.id}`}>{t('editWorkout')}</a>
-      <button className="secondary" onClick={() => onDelete(workout)}>{t('deleteWorkout')}</button>
+      {onDelete && <>
+        <a className="action-link" href={`#workout/${workout.id}`}>{t('editWorkout')}</a>
+        <button className="secondary" onClick={() => onDelete(workout)}>{t('deleteWorkout')}</button>
+      </>}
     </div>
   );
 }

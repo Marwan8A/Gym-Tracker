@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { syncHistory, WorkoutSyncConflict } from '../historySync.ts';
-import { createWorkoutStore, parseCardioInput, parseSetInput } from '../workouts.ts';
+import { createWorkoutStore, parseCardioInput, parseSetInput, workoutsByDay } from '../workouts.ts';
 
 test('reopens a workout, edits its saved set, and keeps the finished session', () => {
   const values = new Map();
@@ -69,6 +69,23 @@ test('reopens a workout, edits its saved set, and keeps the finished session', (
   assert.equal(afterDeletion.active, null);
   assert.equal(afterDeletion.last.id, workout.id);
   assert.deepEqual(afterDeletion.completed.map(item => item.id), [workout.id]);
+});
+
+test('monthly report groups only local workout days in chronological order', () => {
+  const workout = (id, year, month, day, hour) => ({
+    id,
+    finishedAt: new Date(year, month, day, hour).toISOString(),
+    entries: [],
+  });
+  const month = new Date(2026, 11, 15);
+  const first = workout(1, 2026, 11, 1, 0);
+  const second = workout(2, 2026, 11, 1, 18);
+  const last = workout(3, 2026, 11, 31, 23);
+  const report = workoutsByDay([
+    last, second, workout(4, 2027, 0, 1, 0), first, workout(5, 2026, 10, 30, 23),
+  ], month);
+  assert.deepEqual([...report.values()], [[first, second], [last]]);
+  assert.equal(workoutsByDay([first], new Date(2027, 0, 1)).size, 0);
 });
 
 test('sync queues edits made during upload and preserves both copies on conflict', async () => {
