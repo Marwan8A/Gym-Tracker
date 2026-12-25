@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+.vercel/
+.openai/hosting.json
+.github/modernize/.runtime/
