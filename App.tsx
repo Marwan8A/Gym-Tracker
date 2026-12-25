@@ -473,12 +473,13 @@ function CardioCard({ entry, onSave, onRemove }: {
   const [distance, setDistance] = useState(String(entry.cardio?.distance?.value ?? ''));
   const [unit, setUnit] = useState<DistanceUnit>(entry.cardio?.distance?.unit ?? 'km');
   const [error, setError] = useState('');
+  const [saveCount, setSaveCount] = useState(0);
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError('');
     try {
-      onSave(parseCardioInput(minutes, distance, unit));
+      if (onSave(parseCardioInput(minutes, distance, unit))) setSaveCount(count => count + 1);
     } catch (failure) {
       if (failure instanceof Error) setError(failure.message);
     }
@@ -509,7 +510,7 @@ function CardioCard({ entry, onSave, onRemove }: {
           </label>
         </div>
         {error && <p className="error" role="alert">{translateError(language, error)}</p>}
-        <button>{t('saveCardio')}</button>
+        <SaveButton label={t('saveCardio')} saveCount={saveCount} />
       </form>
       <button type="button" className="secondary" onClick={onRemove}>{t('removeExercise')}</button>
     </section>
@@ -532,6 +533,8 @@ function ExerciseCard({ entry, onSave, onRemove }: {
   const [unit, setUnit] = useState<Unit>(entry.sets.at(-1)?.unit ?? 'lb');
   const [editing, setEditing] = useState<number>();
   const [error, setError] = useState('');
+  const [saveCount, setSaveCount] = useState(0);
+  const weightInput = useRef<HTMLInputElement>(null);
 
   function reset() {
     setEditing(undefined);
@@ -544,7 +547,10 @@ function ExerciseCard({ entry, onSave, onRemove }: {
     event.preventDefault();
     setError('');
     try {
-      if (onSave(parseSetInput(weight, reps, unit), editing)) reset();
+      if (onSave(parseSetInput(weight, reps, unit), editing)) {
+        reset();
+        setSaveCount(count => count + 1);
+      }
     } catch (failure) {
       setError(failure instanceof Error ? failure.message : 'Could not save the set.');
     }
@@ -563,6 +569,7 @@ function ExerciseCard({ entry, onSave, onRemove }: {
             setReps(String(set.reps));
             setUnit(set.unit);
             setError('');
+            weightInput.current?.focus();
           }}>
           <span className="muted">{language === 'fr' ? 'Série' : 'Set'} {index + 1}</span>
           <strong>{formatSet(set, locale)}</strong>
@@ -573,7 +580,7 @@ function ExerciseCard({ entry, onSave, onRemove }: {
         <div className="set-fields">
           <label>
             {t('weight')}
-            <input value={weight} onChange={event => setWeight(event.target.value)}
+            <input ref={weightInput} value={weight} onChange={event => setWeight(event.target.value)}
               inputMode="decimal" maxLength={9} />
           </label>
           <label>
@@ -590,11 +597,38 @@ function ExerciseCard({ entry, onSave, onRemove }: {
           </label>
         </div>
         {error && <p className="error" role="alert">{translateError(language, error)}</p>}
-        <button>{t(editing === undefined ? 'logSet' : 'saveChanges')}</button>
+        <SaveButton label={t(editing === undefined ? 'logSet' : 'saveChanges')} saveCount={saveCount} />
         {editing !== undefined && <button type="button" className="secondary" onClick={reset}>{t('cancelEdit')}</button>}
       </form>
       <button type="button" className="secondary" onClick={onRemove}>{t('removeExercise')}</button>
     </section>
+  );
+}
+
+function SaveButton({ label, saveCount }: { label: string; saveCount: number }) {
+  const { t } = useCopy();
+  const [confirmedCount, setConfirmedCount] = useState(0);
+  const saved = saveCount > confirmedCount;
+
+  useEffect(() => {
+    if (!saved) return;
+    const timer = window.setTimeout(() => setConfirmedCount(saveCount), 800);
+    return () => window.clearTimeout(timer);
+  }, [saveCount, saved]);
+
+  return (
+    <div className="save-control">
+      <button type="submit" className="save-button" data-saved={saved} aria-label={label}>
+        <span className="save-icon" aria-hidden="true">
+          <span className="save-icon-default">{'\u25cb'}</span>
+          <span className="save-icon-confirmed">{'\u2713'}</span>
+        </span>
+        <span aria-hidden="true">{saved ? t('savedOnDevice') : label}</span>
+      </button>
+      <span className="visually-hidden" role="status">
+        {saved && <span key={saveCount}>{t('savedOnDevice')}</span>}
+      </span>
+    </div>
   );
 }
 

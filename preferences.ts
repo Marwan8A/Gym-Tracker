@@ -62,6 +62,7 @@ const messages = {
   reps: ["Reps","Répétitions"],
   logSet: ["Log set","Enregistrer la série"],
   saveChanges: ["Save changes","Enregistrer les modifications"],
+  savedOnDevice: ["Saved on this device","Enregistré sur cet appareil"],
   cancelEdit: ["Cancel edit","Annuler la modification"],
   edit: ["Edit","Modifier"],
   editWorkout: ["Edit workout","Modifier la séance"],
