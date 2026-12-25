@@ -178,8 +178,9 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
           <summary>{t(session ? 'workoutSync' : 'signInToSync')}</summary>
           {session ? <div className="auth-options">
             <p className="muted" role="status">{t(workoutSyncStatus)}</p>
-            <button type="button" className="secondary" disabled={workoutSyncStatus === 'syncingWorkouts'}
-              onClick={syncNow}>{t('syncWorkouts')}</button>
+            {workoutSyncStatus === 'syncFailed' && (
+              <button type="button" className="secondary" onClick={syncNow}>{t('retrySync')}</button>
+            )}
             <button type="button" className="secondary" disabled={busy} onClick={async () => {
               try {
                 const result = await supabase?.auth.signOut({ scope: 'local' });
