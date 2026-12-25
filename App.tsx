@@ -355,9 +355,6 @@ function WorkoutCalendar({ workouts, onDelete }: {
   const monthIndex = month.getMonth();
   const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
   const byDay = workoutsByDay(workouts, month);
-  const currentMonth = new Date();
-  const monthlyReport = year === currentMonth.getFullYear() && monthIndex === currentMonth.getMonth()
-    ? byDay : workoutsByDay(workouts, currentMonth);
   const selectedWorkouts = byDay.get(selected.toDateString()) ?? [];
 
   function moveMonth(offset: number) {
@@ -403,16 +400,16 @@ function WorkoutCalendar({ workouts, onDelete }: {
           })}
         </div>
       </section>
-      <button type="button" className="secondary" disabled={monthlyReport.size === 0}
+      <button type="button" className="secondary" disabled={byDay.size === 0}
         onClick={() => window.print()}>
         {t('exportMonthPdf')}
       </button>
-      {monthlyReport.size === 0 && <p className="muted">{t('emptyMonthReport')}</p>}
-      {monthlyReport.size > 0 && (
+      {byDay.size === 0 && <p className="muted">{t('emptyMonthReport')}</p>}
+      {byDay.size > 0 && (
         <section className="monthly-report">
           <h1>{t('monthlyWorkoutReport')}</h1>
-          <p className="report-month">{monthName.format(currentMonth)}</p>
-          {[...monthlyReport].map(([day, sessions]) => (
+          <p className="report-month">{monthName.format(month)}</p>
+          {[...byDay].map(([day, sessions]) => (
             <section className="report-day" key={day}>
               <h2>{fullDate.format(new Date(sessions[0].finishedAt))}</h2>
               {sessions.map(workout => <WorkoutSummary key={workout.id} workout={workout} showTime />)}
