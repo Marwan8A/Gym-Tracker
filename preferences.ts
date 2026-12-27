@@ -11,7 +11,7 @@ const messages = {
   continueWithGoogle: ["Continue with Google","Continuer avec Google"],
   googleSignInFailed: ["Could not start Google sign-in. Try again.","Impossible de lancer la connexion avec Google. Réessayez."],
   workoutSync: ["Workout sync","Synchronisation des séances"],
-  signInToSync: ["Sign in to sync workouts","Connectez-vous pour synchroniser vos séances"],
+  account: ["Account","Compte"],
   retrySync: ["Retry sync","Relancer la synchronisation"],
   checkingSignIn: ["Checking sign-in…","Vérification de la connexion…"],
   signInUnavailable: ["Sign-in is unavailable. Please try again later.","La connexion est indisponible. Réessayez plus tard."],

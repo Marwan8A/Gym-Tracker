@@ -48,6 +48,7 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
   const canUseTracker = Boolean(userId) || (!supabase && import.meta.env.DEV);
   const [syncStatus, setSyncStatus] = useState<MessageKey>();
   const [busy, setBusy] = useState(false);
+  const accountMenu = useRef<HTMLDetailsElement>(null);
 
   async function signInWithGoogle() {
     if (!supabase || busy) return;
@@ -91,6 +92,9 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
 
   const { status: workoutSyncStatus, queueSync, syncNow } =
     useAutomaticWorkoutSync(userId, () => run(store => store.load(), false));
+  const syncNeedsAttention = workoutSyncStatus === 'syncFailed' || workoutSyncStatus === 'syncConflict';
+  const accountNotice = syncStatus ?? (session && syncNeedsAttention ? workoutSyncStatus
+    : signInRedirectFailed && !session && !busy ? 'confirmationFailed' : undefined);
 
   function run(action: (store: ReturnType<typeof createWorkoutStore>) => Snapshot, shouldSync = true) {
     if (!canUseTracker) return false;
@@ -118,6 +122,7 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
       setHash(window.location.hash);
       setExercise('');
       setConfirmation(null);
+      if (accountMenu.current) accountMenu.current.open = false;
       window.scrollTo(0, 0);
     };
     window.addEventListener('hashchange', navigate);
@@ -142,10 +147,7 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
   return (
     <LanguageContext.Provider value={language}>
       <main>
-        <div className="settings-bar">
-          {session?.user.email && (
-            <p className="account-email" dir="auto">{session.user.email}</p>
-          )}
+        <header className="settings-bar">
           <div className="settings-controls" role="group" aria-label={t('settings')}>
             <button type="button" className="secondary" aria-label={t(theme === 'dark' ? 'switchLight' : 'switchDark')}
               onClick={() => {
@@ -163,7 +165,47 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
                 savePreference('language', nextLanguage);
               }}>{language === 'en' ? 'FR' : 'EN'}</button>
           </div>
-        </div>
+          {!authReady && <p className="muted" role="status">{t('checkingSignIn')}</p>}
+          {!supabase && !canUseTracker && <p role="alert">{t('signInUnavailable')}</p>}
+          {supabase && authReady && (session ? (
+            <details className="account-menu" ref={accountMenu} onKeyDown={event => {
+              if (event.key !== 'Escape' || !event.currentTarget.open) return;
+              event.currentTarget.open = false;
+              event.currentTarget.querySelector('summary')?.focus();
+            }}>
+              <summary className="account-email">
+                <span dir="auto">{session.user.email ?? t('account')}</span>
+                <span className="account-chevron" aria-hidden="true" />
+              </summary>
+              <div className="card account-panel">
+                <h2>{t('workoutSync')}</h2>
+                <p className="muted" role="status">{t(workoutSyncStatus)}</p>
+                {syncStatus && <p className="muted" role="status">{t(syncStatus)}</p>}
+                {workoutSyncStatus === 'syncFailed' && (
+                  <button type="button" className="secondary" onClick={syncNow}>{t('retrySync')}</button>
+                )}
+                <button type="button" className="secondary" disabled={busy} onClick={async () => {
+                  setBusy(true);
+                  try {
+                    const result = await supabase?.auth.signOut({ scope: 'local' });
+                    if (result?.error) setSyncStatus('signOutFailed');
+                  } catch {
+                    setSyncStatus('signOutFailed');
+                  } finally {
+                    setBusy(false);
+                  }
+                }}>{t('signOut')}</button>
+              </div>
+            </details>
+          ) : (
+            <button type="button" className="google-sign-in" disabled={busy} onClick={() => void signInWithGoogle()}>
+              <img src="https://developers.google.com/static/identity/images/g-logo.png"
+                alt="" width="20" height="20" referrerPolicy="no-referrer" />
+              {t('continueWithGoogle')}
+            </button>
+          ))}
+          {accountNotice && <p className="account-notice muted" role="status">{t(accountNotice)}</p>}
+        </header>
         {canUseTracker && <nav className="navigation" aria-label={t('navigation')}>
           {pages.map(item => (
             <a key={item} href={`#${item}`} aria-current={page === item ? 'page' : undefined}>
@@ -172,33 +214,6 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
           ))}
         </nav>}
         <h1>{!canUseTracker || page === 'home' ? 'Gym Tracker' : t(editingCompleted ? 'editWorkout' : page)}</h1>
-        {!authReady && <p role="status">{t('checkingSignIn')}</p>}
-        {!supabase && !canUseTracker && <p role="alert">{t('signInUnavailable')}</p>}
-        {supabase && authReady && <details className="card auth-panel" open>
-          <summary>{t(session ? 'workoutSync' : 'signInToSync')}</summary>
-          {session ? <div className="auth-options">
-            <p className="muted" role="status">{t(workoutSyncStatus)}</p>
-            {workoutSyncStatus === 'syncFailed' && (
-              <button type="button" className="secondary" onClick={syncNow}>{t('retrySync')}</button>
-            )}
-            <button type="button" className="secondary" disabled={busy} onClick={async () => {
-              try {
-                const result = await supabase?.auth.signOut({ scope: 'local' });
-                if (result?.error) setSyncStatus('signOutFailed');
-              } catch {
-                setSyncStatus('signOutFailed');
-              }
-            }}>{t('signOut')}</button>
-          </div> : <div className="auth-options">
-            <button type="button" className="google-sign-in" disabled={busy} onClick={() => void signInWithGoogle()}>
-              <img src="https://developers.google.com/static/identity/images/g-logo.png"
-                alt="" width="20" height="20" referrerPolicy="no-referrer" />
-              {t('continueWithGoogle')}
-            </button>
-          </div>}
-          {syncStatus ? <p role="status">{t(syncStatus)}</p>
-            : signInRedirectFailed && !session && !busy && <p role="status">{t('confirmationFailed')}</p>}
-        </details>}
         {error && <p className="error" role="alert">{translateError(language, error)}</p>}
         {!canUseTracker ? null : !workouts ? (
           error && <button onClick={() => run(store => store.load(), false)}>{t('retry')}</button>

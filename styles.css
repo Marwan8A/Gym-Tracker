@@ -73,13 +73,6 @@ h3 { font-size: 1rem; }
   border-radius: var(--radius);
 }
 
-.auth-panel summary { cursor: pointer; font-weight: 700; }
-.auth-options {
-  display: grid;
-  gap: var(--space);
-  margin-top: var(--space);
-}
-
 .google-sign-in {
   display: inline-flex;
   align-items: center;
@@ -204,18 +197,52 @@ button:not(:disabled):hover, .action-link:hover { background: var(--accent-hover
   justify-content: flex-end;
 }
 .settings-controls { flex: none; }
-.account-email {
+.account-menu {
+  position: relative;
   max-width: 100%;
   min-width: 0;
+}
+.account-email {
+  display: flex;
+  align-items: center;
+  gap: var(--space);
+  max-width: 100%;
+  min-width: 0;
+  min-height: 48px;
   padding: var(--space) calc(var(--space) * 2);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--card);
   color: var(--muted);
   font-size: 0.875rem;
-  overflow-wrap: anywhere;
+  cursor: pointer;
 }
-.settings-bar button {
+.account-email::-webkit-details-marker { display: none; }
+.account-email span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.account-email:hover { background: var(--surface-hover); }
+.account-chevron {
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-inline-end: 1px solid currentColor;
+  border-block-end: 1px solid currentColor;
+  transform: rotate(45deg);
+}
+.account-menu[open] .account-chevron { transform: rotate(225deg); }
+.account-panel {
+  position: absolute;
+  z-index: 2;
+  inset-block-start: calc(100% + var(--space));
+  inset-inline-end: 0;
+  width: min(22rem, calc(100vw - var(--space) * 4));
+}
+.account-notice {
+  flex-basis: 100%;
+  text-align: end;
+  font-size: 0.875rem;
+}
+.settings-bar:has(.account-menu[open]) .account-notice { display: none; }
+.settings-controls button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
