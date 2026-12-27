@@ -9,4 +9,4 @@ A mobile-friendly workout log for strength and cardio. [Open Gym Tracker](https:
 - **Export a monthly PDF.** In Calendar, navigate to a month and choose **Export month as PDF**. Save the report from your browser’s print dialog.
 - Use the header controls to switch between **English and French** and **light and dark mode**.
 
-<img src="docs/gym-tracker-home.png" alt="Gym Tracker home screen showing a sample completed workout" width="380">
+<img src="docs/gym-tracker-home.png" alt="Gym Tracker signed-out home screen with a sample calendar and workout" width="380">
