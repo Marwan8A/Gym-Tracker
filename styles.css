@@ -248,6 +248,37 @@ button:not(:disabled):hover, .action-link:hover { background: var(--accent-hover
   text-align: end;
   font-size: 0.875rem;
 }
+.welcome-description { max-width: 46ch; }
+.welcome-preview, .welcome-preview-grid {
+  display: grid;
+  gap: calc(var(--space) * 2);
+  min-width: 0;
+}
+.sample-week {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  column-gap: 0;
+}
+.sample-week li {
+  display: grid;
+  justify-items: center;
+  gap: var(--space);
+  min-width: 0;
+  font-size: 0.75rem;
+}
+.sample-day {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+}
+.sample-day[data-completed="true"] {
+  color: var(--on-accent);
+  background: var(--accent);
+  font-weight: 700;
+}
 .settings-bar:has(.account-menu[open]) .account-notice { display: none; }
 .settings-controls button {
   display: inline-flex;
@@ -334,6 +365,7 @@ button:not(:disabled):hover, .action-link:hover { background: var(--accent-hover
 }
 
 @media (min-width: 48rem) {
+  .welcome-preview-grid { grid-template-columns: 1fr 1fr; align-items: start; }
   main { padding-top: calc(var(--space) * 5); gap: calc(var(--space) * 3); }
   .card { padding: calc(var(--space) * 3); }
 }

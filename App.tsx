@@ -217,6 +217,7 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
           ))}
         </nav>}
         <h1>{!canUseTracker || page === 'home' ? 'Gym Tracker' : t(editingCompleted ? 'editWorkout' : page)}</h1>
+        {supabase && authReady && !session && <SignedOutPreview />}
         {error && <p className="error" role="alert">{translateError(language, error)}</p>}
         {!canUseTracker ? null : !workouts ? (
           error && <button onClick={() => run(store => store.load(), false)}>{t('retry')}</button>
@@ -355,6 +356,57 @@ function ConfirmationDialog({ confirmation, onDismiss }: {
         </div>
       </div>
     </dialog>
+  );
+}
+
+function SignedOutPreview() {
+  const { locale, t } = useCopy();
+  const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short' });
+  const month = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' });
+  const sampleDate = new Date(2026, 10, 20, 18);
+  const sampleWorkout: CompletedWorkout = {
+    id: 1,
+    startedAt: new Date(2026, 10, 20, 17).toISOString(),
+    finishedAt: sampleDate.toISOString(),
+    entries: [
+      { id: 2, name: t('sampleBenchPress'), sets: [
+        { id: 3, entryId: 2, weight: 135, unit: 'lb', reps: 8 },
+        { id: 4, entryId: 2, weight: 135, unit: 'lb', reps: 7 },
+      ] },
+      { id: 5, name: t('sampleTreadmill'), kind: 'cardio', sets: [],
+        cardio: { minutes: 20, distance: { value: 2.5, unit: 'km' } } },
+    ],
+  };
+
+  return (
+    <>
+      <p className="welcome-description muted">{t('welcomeDescription')}</p>
+      <section className="welcome-preview" aria-labelledby="welcome-preview-title">
+        <h2 id="welcome-preview-title">{t('sampleWorkout')}</h2>
+        <div className="welcome-preview-grid">
+          <div className="card">
+            <h3>{t('calendar')}</h3>
+            <p className="muted">{month.format(sampleDate)}</p>
+            <ul className="calendar-days sample-week">
+              {Array.from({ length: 7 }, (_, index) => {
+                const day = 16 + index;
+                const date = new Date(2026, 10, day);
+                const completed = day === 17 || day === 20;
+                return (
+                  <li key={day}>
+                    <span className="muted">{weekday.format(date)}</span>
+                    <span className="sample-day" data-completed={completed} title={completed ? t('sampleCompletedDay') : undefined}>
+                      {day}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+          <WorkoutSummary workout={sampleWorkout} />
+        </div>
+      </section>
+    </>
   );
 }
 
