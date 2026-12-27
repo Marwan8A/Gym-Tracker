@@ -202,7 +202,7 @@ button:not(:disabled):hover, .action-link:hover { background: var(--accent-hover
   max-width: 100%;
   min-width: 0;
 }
-.account-email {
+.account-trigger {
   display: flex;
   align-items: center;
   gap: var(--space);
@@ -217,9 +217,16 @@ button:not(:disabled):hover, .action-link:hover { background: var(--accent-hover
   font-size: 0.875rem;
   cursor: pointer;
 }
-.account-email::-webkit-details-marker { display: none; }
-.account-email span:first-child { min-width: 0; overflow-wrap: anywhere; }
-.account-email:hover { background: var(--surface-hover); }
+.account-trigger::-webkit-details-marker { display: none; }
+.account-trigger span:first-child { min-width: 0; overflow-wrap: anywhere; }
+.account-trigger:hover { background: var(--surface-hover); }
+.sign-in-trigger {
+  color: var(--on-accent);
+  background: var(--accent);
+  border-color: transparent;
+  font-weight: 700;
+}
+.sign-in-trigger:hover { background: var(--accent-hover); }
 .account-chevron {
   width: 8px;
   height: 8px;

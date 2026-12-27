@@ -167,43 +167,46 @@ function Tracker({ session, authReady, signInRedirectFailed }: {
           </div>
           {!authReady && <p className="muted" role="status">{t('checkingSignIn')}</p>}
           {!supabase && !canUseTracker && <p role="alert">{t('signInUnavailable')}</p>}
-          {supabase && authReady && (session ? (
+          {supabase && authReady && (
             <details className="account-menu" ref={accountMenu} onKeyDown={event => {
               if (event.key !== 'Escape' || !event.currentTarget.open) return;
               event.currentTarget.open = false;
               event.currentTarget.querySelector('summary')?.focus();
             }}>
-              <summary className="account-email">
-                <span dir="auto">{session.user.email ?? t('account')}</span>
+              <summary className={session ? 'account-trigger' : 'account-trigger sign-in-trigger'}>
+                <span dir="auto">{session ? session.user.email ?? t('account') : t('signIn')}</span>
                 <span className="account-chevron" aria-hidden="true" />
               </summary>
               <div className="card account-panel">
-                <h2>{t('workoutSync')}</h2>
-                <p className="muted" role="status">{t(workoutSyncStatus)}</p>
-                {syncStatus && <p className="muted" role="status">{t(syncStatus)}</p>}
-                {workoutSyncStatus === 'syncFailed' && (
-                  <button type="button" className="secondary" onClick={syncNow}>{t('retrySync')}</button>
-                )}
-                <button type="button" className="secondary" disabled={busy} onClick={async () => {
-                  setBusy(true);
-                  try {
-                    const result = await supabase?.auth.signOut({ scope: 'local' });
-                    if (result?.error) setSyncStatus('signOutFailed');
-                  } catch {
-                    setSyncStatus('signOutFailed');
-                  } finally {
-                    setBusy(false);
-                  }
-                }}>{t('signOut')}</button>
+                {session ? <>
+                  <h2>{t('workoutSync')}</h2>
+                  <p className="muted" role="status">{t(workoutSyncStatus)}</p>
+                  {syncStatus && <p className="muted" role="status">{t(syncStatus)}</p>}
+                  {workoutSyncStatus === 'syncFailed' && (
+                    <button type="button" className="secondary" onClick={syncNow}>{t('retrySync')}</button>
+                  )}
+                  <button type="button" className="secondary" disabled={busy} onClick={async () => {
+                    setBusy(true);
+                    try {
+                      const result = await supabase?.auth.signOut({ scope: 'local' });
+                      if (result?.error) setSyncStatus('signOutFailed');
+                    } catch {
+                      setSyncStatus('signOutFailed');
+                    } finally {
+                      setBusy(false);
+                    }
+                  }}>{t('signOut')}</button>
+                </> : <>
+                  <button type="button" className="google-sign-in" disabled={busy} onClick={() => void signInWithGoogle()}>
+                    <img src="https://developers.google.com/static/identity/images/g-logo.png"
+                      alt="" width="20" height="20" referrerPolicy="no-referrer" />
+                    {t('continueWithGoogle')}
+                  </button>
+                  {accountNotice && <p className="muted" role="status">{t(accountNotice)}</p>}
+                </>}
               </div>
             </details>
-          ) : (
-            <button type="button" className="google-sign-in" disabled={busy} onClick={() => void signInWithGoogle()}>
-              <img src="https://developers.google.com/static/identity/images/g-logo.png"
-                alt="" width="20" height="20" referrerPolicy="no-referrer" />
-              {t('continueWithGoogle')}
-            </button>
-          ))}
+          )}
           {accountNotice && <p className="account-notice muted" role="status">{t(accountNotice)}</p>}
         </header>
         {canUseTracker && <nav className="navigation" aria-label={t('navigation')}>
